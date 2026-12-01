@@ -44,7 +44,7 @@ public class AssistantController {
         if (request.message.length() > 400000) {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
-                "Bericht mag maximaal 4.000 tekens bevatten."
+                "Bericht mag maximaal 400.000 tekens bevatten."
             );
         }
 
@@ -114,9 +114,13 @@ public class AssistantController {
 
         } catch (Exception ex) {
 
+            System.err.println("========== AI VERWERKINGSFOUT ==========");
+            ex.printStackTrace();
+            System.err.println("========================================");
+
             throw new ResponseStatusException(
                 HttpStatus.SERVICE_UNAVAILABLE,
-                "Er is iets misgegaan bij de AI-verwerking.",
+                "AI-verwerking mislukt: " + ex.getMessage(),
                 ex
             );
         }

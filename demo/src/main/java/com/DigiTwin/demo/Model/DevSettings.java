@@ -10,7 +10,7 @@ public class DevSettings {
     private String model = "qwen3.5:4b";
     private String baseUrl = "http://host.docker.internal:11434";
     private Double temperature = 0.7;
-    private Integer maxTokens = 2048;
+    private Integer maxTokens = 4096;
     private String systemPrompt;
     private Instant updatedAt = Instant.now();
 
