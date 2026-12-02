@@ -37,7 +37,7 @@ public class AIService {
             ResourceLoader resourceLoader,
             DevSettingsRepository settingsRepository,
             @Value("${ollama.base-url:http://host.docker.internal:11434}") String baseUrl,
-            @Value("${ollama.model:qwen3.5:4b}") String model) {
+            @Value("${ollama.model:qwen3.5:9b}") String model) {
 
         this.builder = builder;
         this.resourceLoader = resourceLoader;
@@ -111,7 +111,7 @@ public class AIService {
             payload.put("model", getConfiguredModel(settings));
             payload.put("messages", messages);
             payload.put("stream", streaming);
-            payload.put("think", true);
+            payload.put("think", false);
             payload.put("options", options);
 
             List<Map<String, Object>> tools = scenarioMode

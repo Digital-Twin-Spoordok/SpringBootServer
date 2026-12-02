@@ -14,7 +14,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 public class DevStatusController {
     private final MongoTemplate mongo;
     private final WebClient ollama;
-    @Value("${ollama.model:qwen3.5:4b}") private String model;
+    @Value("${ollama.model:qwen3.5:9b}") private String model;
 
     public DevStatusController(MongoTemplate mongo, WebClient.Builder builder,
         @Value("${ollama.base-url:http://host.docker.internal:11434}") String url) {

@@ -7,7 +7,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Document("dev_settings")
 public class DevSettings {
     @Id private String id = "global";
-    private String model = "qwen3.5:4b";
+    private String model = "qwen3.5:9b";
     private String baseUrl = "http://host.docker.internal:11434";
     private Double temperature = 0.7;
     private Integer maxTokens = 4096;
