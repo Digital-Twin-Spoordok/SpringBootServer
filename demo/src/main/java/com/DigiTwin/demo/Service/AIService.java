@@ -3,7 +3,11 @@ package com.DigiTwin.demo.Service;
 
 import java.time.Duration;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -25,8 +29,8 @@ public class AIService {
     private final String configuredUrl;
     private final String configuredModel;
 
-    private static final int SCENARIO_NUM_CTX = 163840;
-    private static final int SCENARIO_NUM_PREDICT = 4096;
+    private static final int NUM_CTX = 163840;
+    private static final int NUM_PREDICT = 40960;
 
     public AIService(
             WebClient.Builder builder,
@@ -38,247 +42,220 @@ public class AIService {
         this.builder = builder;
         this.resourceLoader = resourceLoader;
         this.settingsRepository = settingsRepository;
-
         this.configuredUrl = baseUrl;
         this.configuredModel = model;
     }
 
+    // NORMALE CHAT
+
     public Map<String, Object> askAI(String question) {
+        return sendToOllama(question, false, null);
+    }
 
-        boolean scenarioBuildingMode =
-                question != null &&
-                question.startsWith("[[SCENARIO_BUILDING_MODE]]");
+    // STREAMING CHAT
 
-        if (scenarioBuildingMode) {
-            question = question.replaceFirst(
-                    "^\\[\\[SCENARIO_BUILDING_MODE\\]\\]\\s*",
-                    ""
-            );
-        }
+    public Map<String, Object> askAIStreaming(
+            String question,
+            Consumer<Map<String, Object>> onUpdate) {
+
+        return sendToOllama(question, true, onUpdate);
+    }
+
+    // VERSTUUR BERICHT NAAR OLLAMA
+
+    private Map<String, Object> sendToOllama(
+            String question,
+            boolean streaming,
+            Consumer<Map<String, Object>> onUpdate) {
 
         try {
+            boolean scenarioMode = question.startsWith(
+                    "[[SCENARIO_BUILDING_MODE]]"
+            );
+
+            if (scenarioMode) {
+                question = question.replaceFirst(
+                        "^\\[\\[SCENARIO_BUILDING_MODE\\]\\]\\s*",
+                        ""
+                );
+            }
 
             DevSettings settings = settingsRepository
                     .findById("global")
                     .orElseGet(DevSettings::new);
 
-            // ==================================
-            // 1. SYSTEEMPROMPT OPHALEN
-            // ==================================
-
-            String prompt = settings.getSystemPrompt();
-
-            if (prompt == null || prompt.isBlank()) {
-
-                Resource resource = resourceLoader.getResource(
-                        "classpath:Prompts/system-prompt.txt"
-                );
-
-                prompt = resource.exists()
-                        ? new String(
-                                resource.getInputStream().readAllBytes(),
-                                StandardCharsets.UTF_8
-                        )
-                        : "Je bent een assistent voor een Digital Twin.";
-            }
-
-            // ==================================
-            // 2. PROJECTGEGEVENS OPHALEN
-            // ==================================
-
-            String projectData = loadProjectData();
-
-            prompt += "\n\n"
-                    + "=== PROJECTGEGEVENS DIGITAL TWIN ===\n"
-                    + projectData
+            String systemPrompt = loadSystemPrompt()
+                    + "\n\n=== PROJECTGEGEVENS ===\n"
+                   // + loadProjectData()
                     + "\n=== EINDE PROJECTGEGEVENS ===";
 
-            // ==================================
-            // 3. INSTELLINGEN OPHALEN
-            // ==================================
+            List<Map<String, Object>> messages = new ArrayList<>();
 
-            String url = settings.getBaseUrl() == null
-                    || settings.getBaseUrl().isBlank()
-                    ? configuredUrl
-                    : settings.getBaseUrl();
-
-            String model = settings.getModel() == null
-                    || settings.getModel().isBlank()
-                    ? configuredModel
-                    : settings.getModel();
-
-            Map<String, Object> options = new HashMap<>();
-
-            options.put(
-                    "temperature",
-                    settings.getTemperature() == null
-                            ? 0.7
-                            : settings.getTemperature()
-            );
-
-            if (scenarioBuildingMode) {
-
-                options.put("num_ctx", SCENARIO_NUM_CTX);
-                options.put("num_predict", SCENARIO_NUM_PREDICT);
-
-            } else {
-
-                options.put("num_ctx", SCENARIO_NUM_CTX);
-
-                options.put(
-                        "num_predict",
-                        settings.getMaxTokens() == null
-                                ? 4096
-                                : settings.getMaxTokens()
-                );
-            }
-
-            // ==================================
-            // 4. REQUEST SAMENSTELLEN
-            // ==================================
-
-            Map<String, Object> payload = new HashMap<>();
-
-            payload.put("model", model);
-            payload.put("stream", false);
-            payload.put("options", options);
-
-            payload.put("messages", List.of(
-                    Map.of(
-                            "role", "system",
-                            "content", prompt
-                    ),
-                    Map.of(
-                            "role", "user",
-                            "content", question
-                    )
+            messages.add(Map.of(
+                    "role", "system",
+                    "content", systemPrompt
             ));
 
-            // ==================================
-            // 5. TOOLS SELECTEREN
-            // ==================================
+            messages.add(Map.of(
+                    "role", "user",
+                    "content", question
+            ));
 
-            List<Map<String, Object>> selectedTools;
+            Map<String, Object> options = new HashMap<>();
+            options.put("num_ctx", NUM_CTX);
+            options.put("num_predict", NUM_PREDICT);
+            options.put("temperature", 0.2);
+            options.put("top_p", 0.9);
 
-            if (scenarioBuildingMode) {
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("model", getConfiguredModel(settings));
+            payload.put("messages", messages);
+            payload.put("stream", streaming);
+            payload.put("think", true);
+            payload.put("options", options);
 
-                selectedTools =
-                        ToolDefinitions.getScenarioBuildingTools();
+            List<Map<String, Object>> tools = scenarioMode
+                    ? ToolDefinitions.getScenarioBuildingTools()
+                    : ToolDefinitions.getTools();
 
-                System.out.println("AI-MODUS: SCENARIO BOUWEN");
+            payload.put("tools", tools);
 
-            } else {
+            System.out.println("[AIService] Ollama request gestart");
+            System.out.println("[AIService] Model: " + payload.get("model"));
+            System.out.println("[AIService] Tools: " + tools.size());
+            System.out.println("[AIService] Streaming: " + streaming);
 
-                selectedTools = ToolDefinitions.getTools();
+            WebClient client = builder
+                    .baseUrl(getConfiguredUrl(settings))
+                    .build();
 
-                System.out.println("AI-MODUS: NORMALE CHAT");
+            if (!streaming) {
+                return client.post()
+                        .uri("/api/chat")
+                        .bodyValue(payload)
+                        .retrieve()
+                        .bodyToMono(Map.class)
+                        .block(Duration.ofMinutes(30));
             }
 
-            payload.put("tools", selectedTools);
+            StringBuilder content = new StringBuilder();
+            StringBuilder thinking = new StringBuilder();
 
-            System.out.println("Beschikbare tools:");
+            Map<String, Object> response = new HashMap<>();
 
-            for (Map<String, Object> tool : selectedTools) {
-
-                Object function = tool.get("function");
-
-                if (function instanceof Map) {
-
-                    Map<?, ?> functionMap = (Map<?, ?>) function;
-
-                    System.out.println(
-                            "- " + functionMap.get("name")
-                    );
-                }
-            }
-
-            // ==================================
-            // 6. DEBUG-INFORMATIE
-            // ==================================
-
-            System.out.println("========== OLLAMA REQUEST ==========");
-            System.out.println("Model: " + model);
-            System.out.println("Scenario modus: " + scenarioBuildingMode);
-            System.out.println("Berichtlengte: " + question.length());
-            System.out.println("Systeempromptlengte: " + prompt.length());
-            System.out.println("Totale tekstlengte: " +
-                    (question.length() + prompt.length()));
-            System.out.println("Num ctx: " + options.get("num_ctx"));
-            System.out.println("Num predict: " + options.get("num_predict"));
-            System.out.println("Aantal tools: " + selectedTools.size());
-            System.out.println("====================================");
-
-            // ==================================
-            // 7. REQUEST NAAR OLLAMA
-            // ==================================
-
-            return builder.baseUrl(url)
-                    .build()
-                    .post()
+            client.post()
                     .uri("/api/chat")
                     .bodyValue(payload)
                     .retrieve()
-                    .onStatus(
-                            status -> status.isError(),
-                            response -> response.bodyToMono(String.class)
-                                    .defaultIfEmpty(
-                                            "Geen foutdetails ontvangen"
-                                    )
-                                    .map(errorBody -> {
+                    .bodyToFlux(Map.class)
+                    .doOnNext(chunk -> {
 
-                                        System.err.println(
-                                                "========== OLLAMA ERROR =========="
-                                        );
+                        Object messageValue = chunk.get("message");
 
-                                        System.err.println(
-                                                "HTTP: " + response.statusCode()
-                                        );
+                        if (messageValue instanceof Map) {
+                            Map<?, ?> message = (Map<?, ?>) messageValue;
 
-                                        System.err.println(
-                                                "Details: " + errorBody
-                                        );
+                            Object text = message.get("content");
+                            if (text instanceof String) {
+                                content.append((String) text);
+                                sendUpdate(onUpdate, "content", (String) text);
+                            }
 
-                                        System.err.println(
-                                                "=================================="
-                                        );
+                            Object thought = message.get("thinking");
+                            if (thought instanceof String) {
+                                thinking.append((String) thought);
+                                sendUpdate(onUpdate, "thinking", (String) thought);
+                            }
 
-                                        return new RuntimeException(
-                                                "Ollama gaf HTTP "
-                                                + response.statusCode()
-                                                + ": "
-                                                + errorBody
-                                        );
-                                    })
-                    )
-                    .bodyToMono(Map.class)
-                    .block(Duration.ofMinutes(30));
+                            Object calls = message.get("tool_calls");
+                            if (calls != null) {
+                                response.put("tool_calls", calls);
+                            }
+                        }
+
+                        if (Boolean.TRUE.equals(chunk.get("done"))) {
+                            response.putAll(chunk);
+                        }
+                    })
+                    .blockLast(Duration.ofMinutes(30));
+
+            Map<String, Object> finalMessage = new HashMap<>();
+            finalMessage.put("content", content.toString());
+            finalMessage.put("thinking", thinking.toString());
+
+            if (response.containsKey("tool_calls")) {
+                finalMessage.put(
+                        "tool_calls",
+                        response.get("tool_calls")
+                );
+            }
+
+            response.put("message", finalMessage);
+
+            System.out.println("[AIService] Ollama response ontvangen");
+            System.out.println("[AIService] Tool calls: "
+                    + (finalMessage.containsKey("tool_calls")
+                    ? ((List<?>) finalMessage.get("tool_calls")).size()
+                    : 0));
+
+            return response;
 
         } catch (Exception e) {
-
-            System.err.println(
-                    "========== OLLAMA COMMUNICATIE FOUT =========="
-            );
-
-            System.err.println("Foutmelding: " + e.getMessage());
-
-            e.printStackTrace();
-
-            System.err.println(
-                    "=============================================="
-            );
-
+            System.err.println("[AIService] Ollama fout: " + e.getMessage());
             throw new RuntimeException(
-                    "Fout tijdens communicatie met Ollama: "
-                            + e.getMessage(),
+                    "Fout tijdens communicatie met Ollama: " + e.getMessage(),
                     e
             );
         }
     }
 
+    // STREAMING UPDATE
 
-    // ==========================================
-    // PROJECTGEGEVENS OPHALEN
-    // ==========================================
+    private void sendUpdate(
+            Consumer<Map<String, Object>> callback,
+            String type,
+            String text) {
+
+        if (callback == null) {
+            return;
+        }
+
+        callback.accept(Map.of(
+                "type", type,
+                "text", text
+        ));
+    }
+
+    // SYSTEEMPROMPT
+
+    private String loadSystemPrompt() throws Exception {
+
+        DevSettings settings = settingsRepository
+                .findById("global")
+                .orElseGet(DevSettings::new);
+
+        if (settings.getSystemPrompt() != null
+                && !settings.getSystemPrompt().isBlank()) {
+            return settings.getSystemPrompt();
+        }
+
+        Resource resource = resourceLoader.getResource(
+                "classpath:Prompts/system-prompt.txt"
+        );
+
+        if (!resource.exists()) {
+            return "Je bent een assistent voor een Digital Twin.";
+        }
+
+        try (var input = resource.getInputStream()) {
+            return new String(
+                    input.readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
+        }
+    }
+
+    // PROJECTGEGEVENS
 
     private String loadProjectData() throws Exception {
 
@@ -287,22 +264,36 @@ public class AIService {
         );
 
         if (!resource.exists()) {
-
             throw new IllegalStateException(
                     "project-data.txt kon niet worden gevonden."
             );
         }
 
-        return new String(
-                resource.getInputStream().readAllBytes(),
-                StandardCharsets.UTF_8
-        );
+        try (var input = resource.getInputStream()) {
+            return new String(
+                    input.readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
+        }
     }
 
+    // CONFIGURATIE
 
-    // ==========================================
-    // OLLAMA VERBINDING TESTEN
-    // ==========================================
+    private String getConfiguredUrl(DevSettings settings) {
+        return settings.getBaseUrl() == null
+                || settings.getBaseUrl().isBlank()
+                ? configuredUrl
+                : settings.getBaseUrl();
+    }
+
+    private String getConfiguredModel(DevSettings settings) {
+        return settings.getModel() == null
+                || settings.getModel().isBlank()
+                ? configuredModel
+                : settings.getModel();
+    }
+
+    // VERBINDING TESTEN
 
     public Map<String, Object> testConnection() {
 
@@ -310,12 +301,8 @@ public class AIService {
                 .findById("global")
                 .orElseGet(DevSettings::new);
 
-        String url = settings.getBaseUrl() == null
-                || settings.getBaseUrl().isBlank()
-                ? configuredUrl
-                : settings.getBaseUrl();
-
-        Map response = builder.baseUrl(url)
+        Map response = builder
+                .baseUrl(getConfiguredUrl(settings))
                 .build()
                 .get()
                 .uri("/api/tags")

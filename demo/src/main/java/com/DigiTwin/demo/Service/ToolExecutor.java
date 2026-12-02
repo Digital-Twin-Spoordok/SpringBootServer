@@ -48,6 +48,13 @@ public class ToolExecutor {
             String name = (String) function.get("name");
             Object argsValue = function.get("arguments");
 
+            System.out.println("========== TOOL DEBUG ==========");
+            System.out.println("Toolnaam: " + name);
+            System.out.println("Arguments type: " +
+                (argsValue == null ? "null" : argsValue.getClass().getName()));
+            System.out.println("Arguments inhoud: " + argsValue);
+            System.out.println("================================");
+
             if (!(argsValue instanceof Map)) continue;
 
             Map<?, ?> args = (Map<?, ?>) argsValue;
