@@ -158,7 +158,11 @@
               </div>
               <form id="ai-settings-form" class="form-stack">
                 <label>Provider<input name="provider" value="Ollama" readonly></label>
-                <label>Model name<input name="model" id="ai-model" placeholder="qwen3.5:4b" required></label>
+                <label>Model name<select name="model" id="ai-model" required>
+                  <option value="qwen3.5:4b">qwen3.5:4b</option>
+                  <option value="gemma4:12b">gemma4:12b</option>
+                  <option value="qwen3.8:27b">qwen3.8:27b</option>
+                </select></label>
                 <label>Base URL<input name="baseUrl" id="ai-base-url" placeholder="http://host.docker.internal:11434"
                     required></label>
                 <div class="form-row">

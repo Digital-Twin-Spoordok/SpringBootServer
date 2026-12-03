@@ -37,18 +37,18 @@ async function request(path, options = {}) {
 export const api = {
     status: () => request('/status'),
 
-    getAiSettings: () => request('/ai-settings'),
-    saveAiSettings: body => request('/ai-settings', {
+    getAiSettings: () => request('/settings'),
+    saveAiSettings: body => request('/settings', {
         method: 'PUT',
         body: JSON.stringify(body)
     }),
 
-    testAi: () => request('/ai-settings/test', {
+    testAi: () => request('/settings/test', {
         method: 'POST'
     }),
 
-    getPrompt: () => request('/ai-settings/prompt'),
-    savePrompt: prompt => request('/ai-settings/prompt', {
+    getPrompt: () => request('/settings/prompt'),
+    savePrompt: prompt => request('/settings/prompt', {
         method: 'PUT',
         body: JSON.stringify({ prompt })
     }),

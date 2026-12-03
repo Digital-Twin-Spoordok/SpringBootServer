@@ -48,6 +48,9 @@ services:
     environment:
       SPRING_MONGODB_URI: mongodb://admin:secret@mongodb:27017/mijnDatabase?authSource=admin
 
+    volumes:
+      - ./src/main/resources/Prompts:/app/src/main/resources/Prompts
+
     depends_on:
       mongodb:
         condition: service_healthy
