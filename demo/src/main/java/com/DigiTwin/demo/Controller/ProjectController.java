@@ -17,7 +17,7 @@ import com.DigiTwin.demo.Repository.ProjectRepository;
 public class ProjectController {
 
     private final ProjectRepository repository;
-
+    
     public ProjectController(ProjectRepository repository) {
         this.repository = repository;
     }
