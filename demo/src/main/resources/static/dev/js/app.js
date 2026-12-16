@@ -141,11 +141,11 @@ async function loadPrompt() {
     try { $('#system-prompt').value = (await api.getPrompt()).prompt; }
     catch (error) { showToast(`Prompt laden mislukt: ${error.message}`, 'error'); }
 }
-$('#reset-prompt').addEventListener('click', async () => {
-    if (!confirm('System prompt herstellen naar de standaardversie?')) return;
-    try { $('#system-prompt').value = (await api.resetPrompt()).prompt; showToast('System prompt hersteld.', 'success'); }
-    catch (error) { showToast(`Herstellen mislukt: ${error.message}`, 'error'); }
-});
+// $('#reset-prompt').addEventListener('click', async () => {
+//     if (!confirm('System prompt herstellen naar de standaardversie?')) return;
+//     try { $('#system-prompt').value = (await api.resetPrompt()).prompt; showToast('System prompt hersteld.', 'success'); }
+//     catch (error) { showToast(`Herstellen mislukt: ${error.message}`, 'error'); }
+// });
 
 async function loadResource(resource) {
     const table = $(`#${resource}-table`);
