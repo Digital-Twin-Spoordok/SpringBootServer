@@ -224,22 +224,24 @@ public class ScenarioVersionService {
         return savedVersion;
     }
 
-    // Objecten kopiëren met nieuwe ID's
-    private List<ScenarioObject> copyObjectsWithNewIds(
-            List<ScenarioObject> objects) {
+    
+        // Objecten kopiëren met nieuwe ID's
+        private List<ScenarioObject> copyObjectsWithNewIds(
+                List<ScenarioObject> objects) {
 
         List<ScenarioObject> copiedObjects = new ArrayList<>();
 
         for (ScenarioObject original : objects) {
 
-            ScenarioObject copy = new ScenarioObject();
+                ScenarioObject copy = new ScenarioObject();
 
-            copy.setId(UUID.randomUUID().toString());
-            copy.setType(original.getType());
-            copy.setName(original.getName());
-            copy.setRotation(original.getRotation());
+                copy.setId(UUID.randomUUID().toString());
+                copy.setType(original.getType());
+                copy.setName(original.getName());
+                copy.setRotation(original.getRotation());
 
-            if (original.getPosition() != null) {
+                // Positie kopiëren
+                if (original.getPosition() != null) {
                 ScenarioObject.Position position =
                         new ScenarioObject.Position();
 
@@ -251,9 +253,10 @@ public class ScenarioVersionService {
                         original.getPosition().getHeight());
 
                 copy.setPosition(position);
-            }
+                }
 
-            if (original.getDimensions() != null) {
+                // Afmetingen kopiëren
+                if (original.getDimensions() != null) {
                 ScenarioObject.Dimensions dimensions =
                         new ScenarioObject.Dimensions();
 
@@ -265,9 +268,73 @@ public class ScenarioVersionService {
                         original.getDimensions().getHeight());
 
                 copy.setDimensions(dimensions);
-            }
+                }
 
-            if (original.getModel() != null) {
+                // Geometrie kopiëren
+                if (original.getGeometry() != null) {
+
+                ScenarioObject.Geometry geometry =
+                        new ScenarioObject.Geometry();
+
+                // Weg: startpositie
+                if (original.getGeometry().getStart() != null) {
+                        ScenarioObject.Position start =
+                                new ScenarioObject.Position();
+
+                        start.setLongitude(
+                                original.getGeometry().getStart().getLongitude());
+                        start.setLatitude(
+                                original.getGeometry().getStart().getLatitude());
+                        start.setHeight(
+                                original.getGeometry().getStart().getHeight());
+
+                        geometry.setStart(start);
+                }
+
+                // Weg: eindpositie
+                if (original.getGeometry().getEnd() != null) {
+                        ScenarioObject.Position end =
+                                new ScenarioObject.Position();
+
+                        end.setLongitude(
+                                original.getGeometry().getEnd().getLongitude());
+                        end.setLatitude(
+                                original.getGeometry().getEnd().getLatitude());
+                        end.setHeight(
+                                original.getGeometry().getEnd().getHeight());
+
+                        geometry.setEnd(end);
+                }
+
+                // Polygonen: coördinaten
+                if (original.getGeometry().getCoordinates() != null) {
+
+                        List<ScenarioObject.Coordinate> coordinates =
+                                new ArrayList<>();
+
+                        for (ScenarioObject.Coordinate originalCoordinate :
+                                original.getGeometry().getCoordinates()) {
+
+                        ScenarioObject.Coordinate coordinate =
+                                new ScenarioObject.Coordinate();
+
+                        coordinate.setLongitude(
+                                originalCoordinate.getLongitude());
+
+                        coordinate.setLatitude(
+                                originalCoordinate.getLatitude());
+
+                        coordinates.add(coordinate);
+                        }
+
+                        geometry.setCoordinates(coordinates);
+                }
+
+                copy.setGeometry(geometry);
+                }
+
+                // Modelreferentie kopiëren
+                if (original.getModel() != null) {
                 ScenarioObject.ModelReference model =
                         new ScenarioObject.ModelReference();
 
@@ -275,19 +342,21 @@ public class ScenarioVersionService {
                 model.setAssetId(original.getModel().getAssetId());
 
                 copy.setModel(model);
-            }
+                }
 
-            copy.setProperties(
-                    original.getProperties() == null
-                            ? new java.util.HashMap<>()
-                            : new java.util.HashMap<>(
-                                    original.getProperties()));
+                // Properties kopiëren
+                copy.setProperties(
+                        original.getProperties() == null
+                                ? new java.util.HashMap<>()
+                                : new java.util.HashMap<>(
+                                        original.getProperties()));
 
-            copiedObjects.add(copy);
+                copiedObjects.add(copy);
         }
 
         return copiedObjects;
-    }
+        }
+
 
     // Naam en beschrijving aanpassen
     public ScenarioVersion updateVersion(

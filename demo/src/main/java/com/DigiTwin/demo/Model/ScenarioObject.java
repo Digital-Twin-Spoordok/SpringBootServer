@@ -1,7 +1,9 @@
 
 package com.DigiTwin.demo.Model;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ScenarioObject {
@@ -12,6 +14,7 @@ public class ScenarioObject {
 
     private Position position;
     private Dimensions dimensions;
+    private Geometry geometry;
 
     private double rotation;
 
@@ -61,6 +64,14 @@ public class ScenarioObject {
         this.dimensions = dimensions;
     }
 
+    public Geometry getGeometry() {
+        return geometry;
+    }
+
+    public void setGeometry(Geometry geometry) {
+        this.geometry = geometry;
+    }
+
     public double getRotation() {
         return rotation;
     }
@@ -85,7 +96,13 @@ public class ScenarioObject {
         this.properties = properties;
     }
 
+
+    // ======================================
+    // POSITIE
+    // ======================================
+
     public static class Position {
+
         private double latitude;
         private double longitude;
         private double height;
@@ -117,7 +134,13 @@ public class ScenarioObject {
         }
     }
 
+
+    // ======================================
+    // AFMETINGEN GEBOUWEN
+    // ======================================
+
     public static class Dimensions {
+
         private double width;
         private double depth;
         private double height;
@@ -149,7 +172,83 @@ public class ScenarioObject {
         }
     }
 
+
+    // ======================================
+    // GEOMETRIE
+    // ======================================
+
+    public static class Geometry {
+
+        // Voor wegen
+        private Position start;
+        private Position end;
+
+        // Voor polygonen: parken, parkeerterreinen en bouwzones
+        private List<Coordinate> coordinates = new ArrayList<>();
+
+        public Geometry() {}
+
+        public Position getStart() {
+            return start;
+        }
+
+        public void setStart(Position start) {
+            this.start = start;
+        }
+
+        public Position getEnd() {
+            return end;
+        }
+
+        public void setEnd(Position end) {
+            this.end = end;
+        }
+
+        public List<Coordinate> getCoordinates() {
+            return coordinates;
+        }
+
+        public void setCoordinates(List<Coordinate> coordinates) {
+            this.coordinates = coordinates;
+        }
+    }
+
+
+    // ======================================
+    // POLYGOON COORDINATEN
+    // ======================================
+
+    public static class Coordinate {
+
+        private double longitude;
+        private double latitude;
+
+        public Coordinate() {}
+
+        public double getLongitude() {
+            return longitude;
+        }
+
+        public void setLongitude(double longitude) {
+            this.longitude = longitude;
+        }
+
+        public double getLatitude() {
+            return latitude;
+        }
+
+        public void setLatitude(double latitude) {
+            this.latitude = latitude;
+        }
+    }
+
+
+    // ======================================
+    // 3D MODELREFERENTIE
+    // ======================================
+
     public static class ModelReference {
+
         private String type;
         private String assetId;
 
